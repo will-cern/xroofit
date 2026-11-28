@@ -1931,7 +1931,7 @@ xRooNLLVar::xValueWithError xRooNLLVar::xRooHypoSpace::GetLimit(const TGraphErro
             result.errorHigh = std::numeric_limits<double>::infinity();
          return std::pair<double, double>{result.median,
                                           (result.errorHigh > result.errorLow) ? result.errorHigh : -result.errorLow};
-      } catch (std::runtime_error) {
+      } catch (const std::runtime_error&) {
          // happens if too few points or no crossing point
          return std::pair<double, double>(std::numeric_limits<double>::quiet_NaN(), 0);
       }
