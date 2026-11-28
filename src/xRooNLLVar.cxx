@@ -455,7 +455,7 @@ void xRooNLLVar::reinitialize()
       // leak?? where do the replaced servers get deleted??
 
       for (auto &[k, v] : normRanges)
-         k->setNormRange(v == "" ? nullptr : v.c_str());
+         k->setNormRange(v.empty() ? nullptr : v.c_str());
 
       for (auto &a : attribs)
          std::shared_ptr<RooAbsReal>::get()->setAttribute(a.c_str());
@@ -3004,8 +3004,9 @@ TString xRooNLLVar::xRooHypoPoint::tsTitle(bool inWords) const
          return (inWords) ? TString::Format("-2log[L(%s,#hat{#hat{#theta}})/L(#hat{%s},#hat{#theta})]", v->GetTitle(),
                                             v->GetTitle())
                           : TString::Format("t_{%s=%g}", v->GetTitle(), v->getVal());
-      } else
+      } else {
          return "t";
+      }
    } else if (fPllType == xRooFit::Asymptotics::OneSidedNegative) {
       if (v && v->hasRange("physical") && v->getMin("physical") != -std::numeric_limits<double>::infinity()) {
          return (inWords) ? TString::Format("Lower-Bound One-Sided Discovery PLR")
@@ -3124,9 +3125,9 @@ xRooNLLVar::xRooHypoSpace xRooNLLVar::hypoSpace(const char *parName, int nPoints
    }
 
    xRooNLLVar::xRooHypoSpace hs = hypoSpace(parName, pllType, alt_value);
-   if (nPoints > 0)
+   if (nPoints > 0) {
       hs.AddPoints(parName, nPoints, low, high);
-   else {
+   } else {
       // if (!std::isnan(low) && !std::isnan(high) && !(std::isinf(low) && std::isinf(high))) {
       for (auto p : hs.poi()) {
          if (auto r = dynamic_cast<RooRealVar *>(p)) {

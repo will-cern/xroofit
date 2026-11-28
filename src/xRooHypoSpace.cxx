@@ -426,7 +426,7 @@ int xRooNLLVar::xRooHypoSpace::scan(const char *type, size_t nPoints, double low
             }
          }
       } else if (sType.Contains("ts")) {
-         if(size()==0) {
+         if (empty()) {
             // add a point at the current poi value
             // use that to determine ufit value and use uncertainty to set an approx range
             AddPoint(TString::Format("%s=%g", poi().first()->GetName(), poi().getRealValue(poi().first()->GetName())));
@@ -1965,7 +1965,9 @@ xRooNLLVar::xValueWithError xRooNLLVar::xRooHypoSpace::GetLimit(const TGraphErro
       // in fact, if 2nd last point is a p=1 (log(p)=0) then go back
       // also go back if m <= 0
       int offset = 2;
-      double x1,y1,m;
+      double x1;
+      double y1;
+      double m;
       do {
          x1 = gr->GetPointX(gr->GetN() - offset);
          y1 = gr->GetPointY(gr->GetN() - offset);
