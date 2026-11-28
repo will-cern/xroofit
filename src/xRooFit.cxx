@@ -1065,8 +1065,9 @@ std::shared_ptr<const RooFitResult> xRooFit::minimize(RooAbsReal &nll,
                     strategy, m_strategy.Data());
             sIdx = 0;
          }
-      } else if (minim == "Minuit")
+      } else if (minim == "Minuit") {
          sIdx = m_strategy.Index('m');
+      }
 
       int tries = 0;
       int maxtries = 4;
@@ -1719,6 +1720,7 @@ int xRooFit::minos(RooAbsReal &nll, const RooFitResult &ufit, const char *parNam
    par->setConstant(isConst);
 
    std::vector<std::pair<std::string, int>> statusHistory;
+   statusHistory.reserve(ufit.numStatusHistory());
    for (unsigned int i = 0; i < ufit.numStatusHistory(); i++) {
       statusHistory.emplace_back(ufit.statusLabelHistory(i), ufit.statusCodeHistory(i));
    }

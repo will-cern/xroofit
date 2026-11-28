@@ -195,6 +195,7 @@ auto GETLISTTREE(TGFileBrowser *b)
 #include "TTimeStamp.h"
 
 #include <csignal>
+#include <memory>
 
 #include "TCanvas.h"
 #include "THStack.h"
@@ -518,15 +519,17 @@ void xRooNode::_SetAttribute_(const char *name, const char *value)
    bool isBool = (v == "TRUE" || v == "FALSE");
    if (auto a = get<RooAbsArg>(); a) {
       if (value == nullptr || v == "NULLPTR") {
-         if (a->getAttribute(name))
+         if (a->getAttribute(name)) {
             a->setAttribute(name, false);
-         else if (a->getStringAttribute(name))
+         } else if (a->getStringAttribute(name)) {
             a->setStringAttribute(name, nullptr);
+         }
       } else {
-         if (isBool)
+         if (isBool) {
             a->setAttribute(name, (v == "TRUE"));
-         else
+         } else {
             a->setStringAttribute(name, value);
+         }
       }
    } else {
       RooArgList l = argList();
@@ -605,8 +608,9 @@ void xRooNode::Checked(TObject *obj, bool val)
                      ffr->ResetBit(1 << 20);
                   }
                }
-            } else
+            } else {
                _ws->allVars() = fr->floatParsInit();
+            }
          }
 
          TBrowser *b = nullptr;
@@ -644,8 +648,9 @@ void xRooNode::Checked(TObject *obj, bool val)
                                  if (first->IsOpen() &&
                                      (TString(first->GetText()) == "poi" || TString(first->GetText()) == "np")) {
                                     fb->DoubleClicked(first, 0);
-                                 } else
+                                 } else {
                                     rfunc(first);
+                                 }
                               } while ((first = first->GetNextSibling()));
                            }
                         };
@@ -804,8 +809,9 @@ void xRooNode::Browse(TBrowser *b)
                                        ? v->get<RooAbsArg>()->getStringAttribute("alias")
                                        : v->get()->GetName());
          }
-      } else if (v->get() && !v->get<TFile>() && !TString(v->GetName()).BeginsWith('/'))
+      } else if (v->get() && !v->get<TFile>() && !TString(v->GetName()).BeginsWith('/')) {
          _name = TString::Format("%s::%s", v->get()->ClassName(), _name.Data());
+      }
       if (auto _type = v->GetNodeType(); strlen(_type)) {
          // decided not to show const values until figure out how to update if value changes
          /*if (TString(_type)=="Const") _name += TString::Format(" [%s=%g]",_type,v->get<RooConstVar>()->getVal());
@@ -864,8 +870,9 @@ void xRooNode::Browse(TBrowser *b)
       if ((v->fFolder == "!np" || v->fFolder == "!poi")) {
          if (v->get<RooAbsArg>()->getAttribute("Constant")) {
             v->GetTreeItem(b)->SetColor(kGray);
-         } else
+         } else {
             v->GetTreeItem(b)->ClearColor();
+         }
       }
       if (auto _htr = v->get<RooStats::HypoTestResult>(); _htr) {
          // check for fit statuses
@@ -2916,8 +2923,9 @@ void xRooNode::Print(Option_t *opt) const
             if (depth != 0) {
                k->Print(sOpt + TString::Format("depth=%dindent=%d", depth - 1, iindent + 1));
             }
-         } else
+         } else {
             std::cout << " NULL " << std::endl;
+         }
       }
    }
    if (doCapture) {
@@ -4531,9 +4539,9 @@ void xRooNode::_SetContent_(double value)
             f.SetParName(i, c->GetName());
             if (v) {
                f.SetParLimits(i, v->getMin(), v->getMax());
-               if (v->isConstant())
+               if (v->isConstant()) {
                   f.FixParameter(i, v->getVal());
-               else {
+               } else {
                   f.SetParameter(i, v->getVal());
                   f.SetParError(i, v->getError());
                }
@@ -4557,7 +4565,8 @@ void xRooNode::_SetContent_(double value)
                auto v = dynamic_cast<RooRealVar *>(c);
                if (v) {
                   v->setVal(f.GetParameter(i));
-                  double low, high;
+                  double low;
+                  double high;
                   f.GetParLimits(i, low, high);
                   if (low == high) {
                      v->setConstant(low); // if low==high==0 then is not marked constant
@@ -4591,10 +4600,10 @@ bool xRooNode::SetBinContent(int bin, double value, const char *par, double parV
             auto _b = dynamic_cast<Axis2 *>(ax)->binning();
             if (_b->isUniform()) {
                TDirectory::TContext ctx{nullptr}; // No self-registration to directories
-               h.reset(new TH1D(GetName(), GetTitle(), _b->numBins(), _b->lowBound(), _b->highBound()));
+               h = std::make_shared<TH1D>(GetName(), GetTitle(), _b->numBins(), _b->lowBound(), _b->highBound());
             } else {
                TDirectory::TContext ctx{nullptr}; // No self-registration to directories
-               h.reset(new TH1D(GetName(), GetTitle(), _b->numBins(), _b->array()));
+               h = std::make_shared<TH1D>(GetName(), GetTitle(), _b->numBins(), _b->array());
             }
             h->SetOption("nostyle"); // don't transfer style when added
             h->GetXaxis()->SetName(TString::Format("%s;%s", ax->GetParent()->GetName(), ax->GetName()));
@@ -5218,8 +5227,9 @@ std::shared_ptr<TObject> xRooNode::convertForAcquisition(xRooNode &acquirer, con
             varName = ax->GetParent()->GetName();
             // TODO: check the binning is consistent before using - at least will check nBins below
             binningName = ax->GetName();
-         } else if (acquirer.obs().size() == 1)
+         } else if (acquirer.obs().size() == 1) {
             varName = acquirer.obs().at(0)->get()->GetName(); // TODO what if no obs but Xaxis var is defined?
+         }
       }
       auto x = acquirer.acquire<RooRealVar>(varName, h->GetXaxis()->GetTitle(), h->GetXaxis()->GetXmin(),
                                             h->GetXaxis()->GetXmax());
@@ -6694,7 +6704,7 @@ xRooNode xRooNode::factors() const
       int _npdfs = p->pdfList().size();
       for (auto &o : p->pdfList()) {
          out.emplace_back(std::make_shared<xRooNode>(*o, *this));
-         if (_npdfs > 5 && o != _main.get() && out.back()->robs().size() == 0) // constraints have no robs in them
+         if (_npdfs > 5 && o != _main.get() && out.back()->robs().empty()) // constraints have no robs in them
             out.back()->fFolder = "!constraints";
       }
    } else if (auto p2 = get<RooProduct>(); p2) {
@@ -7261,8 +7271,9 @@ void xRooNode::SetFitResult(const xRooNode &fr)
 {
    if (auto _fr = fr.get<const RooFitResult>()) {
       SetFitResult(_fr);
-   } else
+   } else {
       throw std::runtime_error("Not a RooFitResult");
+   }
 }
 
 xRooNode xRooNode::fitResult(const char *opt) const
@@ -7651,7 +7662,7 @@ xRooNode xRooNode::generate(const xRooNode &fr, bool expected, int seed)
          }
       }
       if (hasDeselected) {
-         std::string dsetName = "";
+         std::string dsetName;
          if (!fromds.empty()) {
             // use the first selected dataset as protodata
             auto _dsets = datasets();
@@ -7757,7 +7768,9 @@ xRooNLLVar xRooNode::nll(const xRooNode &_data, const RooLinkedList &opts) const
    if (!get<RooAbsPdf>()) {
       // before giving up, if this is a workspace we can proceed if we only have one model or pdf
       if (get<RooWorkspace>()) {
-         std::shared_ptr<xRooNode> mainPdf, mainModel, otherPdf;
+         std::shared_ptr<xRooNode> mainPdf;
+         std::shared_ptr<xRooNode> mainModel;
+         std::shared_ptr<xRooNode> otherPdf;
          for (auto &c : const_cast<xRooNode *>(this)->browse()) {
             if (c->get<RooAbsPdf>()) {
                if (!mainPdf) {
@@ -8273,7 +8286,8 @@ std::vector<double> new_getPropagatedErrors(const RooAbsReal &f, const RooFitRes
    // parameter - i.e. the column of the Jacobian times the parameter error.
    std::vector<TVectorD> F(nBins, TVectorD(nPars));
 
-   std::vector<double> plusVar(nBins), minusVar(nBins);
+   std::vector<double> plusVar(nBins);
+   std::vector<double> minusVar(nBins);
 
    double ERROR_FACTOR = 1.;
    for (size_t ivar = 0; ivar < nPars; ivar++) {
@@ -9136,7 +9150,7 @@ TH1 *xRooNode::BuildHistogram(RooAbsLValue *v, bool empty, bool errors, int binS
       // so that it is drawn over the top of the error band
       // note that this means GetBinContent on returned histogram will return midpoint of the up and down error
       auto l = static_cast<TH1 *>(h->Clone("nominal"));
-      l->SetDirectory(0);
+      l->SetDirectory(nullptr);
       l->SetFillStyle(0);
       h->GetListOfFunctions()->Add(l, (setInterp) ? "lsame" : "histsame");
       h->SetOption(setInterp ? "e3" : "e2"); // default draw option E2 or E3 so error band shown .. could have used
@@ -9162,7 +9176,7 @@ TH1 *xRooNode::BuildHistogram(RooAbsLValue *v, bool empty, bool errors, int binS
       errorParsSnap.reset(errorPars->snapshot());
       auto l = static_cast<TH1 *>(h->Clone("toys"));
       l->Reset(); // removes any functions
-      l->SetDirectory(0);
+      l->SetDirectory(nullptr);
       h->GetListOfFunctions()->Add(
          l, "histsame"); // ensures just this empty hist will be drawn, and not each individual toy
 
@@ -9176,7 +9190,7 @@ TH1 *xRooNode::BuildHistogram(RooAbsLValue *v, bool empty, bool errors, int binS
       TH1 *main_h = h;
       if (toy > 0) {
          h = static_cast<TH1 *>(main_h->Clone(TString::Format("toy_%d", toy)));
-         h->SetDirectory(0);
+         h->SetDirectory(nullptr);
          h->Reset();
          static_cast<TH1 *>(main_h->GetListOfFunctions()->FindObject("toys"))->GetListOfFunctions()->Add(h);
          // randomize the parameter values according to the fr's covariance matrix
@@ -9351,7 +9365,8 @@ TH1 *xRooNode::BuildHistogram(RooAbsLValue *v, bool empty, bool errors, int binS
             vals.push_back(
                static_cast<TH1 *>(h->FindObject("toys")->FindObject(TString::Format("toy_%d", j)))->GetBinContent(i));
          }
-         double upVal, downVal;
+         double upVal;
+         double downVal;
          if (errorsLo || errorsHi) {
             std::sort(vals.begin(), vals.end());
             upVal = vals.at(std::floor(vals.size() * ROOT::Math::gaussian_cdf(1)));
@@ -9571,6 +9586,7 @@ TH1 *xRooNode::BuildHistogram(RooAbsLValue *v, bool empty, bool errors, int binS
       }
 
       // pull histograms in their order
+      hhs.reserve(ordered_hhs.size());
       for (auto &[_, hh] : ordered_hhs) {
          hhs.push_back(hh);
       }
@@ -9977,7 +9993,7 @@ TLegend *getLegend(bool create = true, bool doPaint = false)
 
 std::string formatLegendString(const std::string &s)
 {
-   auto i = s.find("\n");
+   auto i = s.find('\n');
    if (i == std::string::npos) {
       return s;
    }
@@ -10173,8 +10189,9 @@ void xRooNode::Draw(Option_t *opt)
             for (double x = min; x <= max; x += (max - min) / (nBins - 1)) {
                xPoints.push_back(x);
             }
-         } else if (nBins == 1)
+         } else if (nBins == 1) {
             xPoints.push_back((min + max) / 2.);
+         }
       }
       v = getObject<RooAbsLValue>(varName.Data()).get();
       if (!v) {
@@ -11689,10 +11706,11 @@ void xRooNode::Draw(Option_t *opt)
    }
    h->SetBit(kCanDelete);
 
-   if (!v)
+   if (!v) {
       v = getObject<RooAbsLValue>(h->GetXaxis()->IsAlphanumeric() ? h->GetXaxis()->GetTimeFormatOnly()
                                                                   : h->GetXaxis()->GetName())
              .get();
+   }
    RooAbsArg *vv = (v) ? dynamic_cast<RooAbsArg *>(v) : rar;
    if (h->GetXaxis()->IsAlphanumeric()) {
       // do this to get bin labels
@@ -12851,10 +12869,11 @@ std::string cling::printValue(const XROOFIT_NAMESPACE_NAME::xRooNode *v)
       size_t left = v->size();
       for (auto n : *v) {
          left--;
-         if (!out.empty())
+         if (!out.empty()) {
             out += ",";
-         else
+         } else {
             out += "{";
+         }
          out += n->GetName();
          if (out.length() > 100 && left > 0) {
             out += TString::Format(",... and %lu more", left);
