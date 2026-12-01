@@ -99,30 +99,30 @@ double xRooFit::Asymptotics::k(const IncompatFunc &compatRegions, double pValue,
    return _pll;
 }
 
-double xRooFit::Asymptotics::PValue(const IncompatFunc &compatRegions, double k, double poiVal, double poi_primeVal,
-                                    double sigma, double lowBound, double upBound)
+double xRooFit::Asymptotics::PValue(const IncompatFunc &compatRegions, double k, double mu, double mu_prime,
+                                    double sigma_mu, double mu_low, double mu_high)
 {
    // uncapped test statistic is equal to onesidednegative when k is positive, and equal to 1.0 - difference between
    // twosided and onesidednegative when k is negative ...
-   if (compatRegions == IncompatibilityFunction(Uncapped, poiVal)) {
+   if (compatRegions == IncompatibilityFunction(Uncapped, mu)) {
       // if(k==0) return 0.5;
       if (k > 0)
-         return PValue(OneSidedNegative, k, poiVal, poi_primeVal, sigma, lowBound, upBound);
-      return 1. - (PValue(TwoSided, -k, poiVal, poi_primeVal, sigma, lowBound, upBound) -
-                   PValue(OneSidedNegative, -k, poiVal, poi_primeVal, sigma, lowBound, upBound));
+         return PValue(OneSidedNegative, k, mu, mu_prime, sigma_mu, mu_low, mu_high);
+      return 1. - (PValue(TwoSided, -k, mu, mu_prime, sigma_mu, mu_low, mu_high) -
+                   PValue(OneSidedNegative, -k, mu, mu_prime, sigma_mu, mu_low, mu_high));
    }
 
    // if(k<0) return 1.;
    if (k <= 0) {
-      if (compatRegions == IncompatibilityFunction(OneSidedNegative, poiVal) && std::abs(poiVal - poi_primeVal) < 1e-9)
+      if (compatRegions == IncompatibilityFunction(OneSidedNegative, mu) && std::abs(mu - mu_prime) < 1e-9)
          return 0.5; // when doing discovery (one-sided negative) use a 0.5 pValue
       return 1.;     // case to catch the delta function that ends up at exactly 0 for the one-sided tests
    }
 
-   if (sigma == 0) {
-      if (lowBound != -std::numeric_limits<double>::infinity() || upBound != std::numeric_limits<double>::infinity()) {
+   if (sigma_mu == 0) {
+      if (mu_low != -std::numeric_limits<double>::infinity() || mu_high != std::numeric_limits<double>::infinity()) {
          return -1;
-      } else if (std::abs(poiVal - poi_primeVal) > 1e-12) {
+      } else if (std::abs(mu - mu_prime) > 1e-12) {
          return -1;
       }
    }
@@ -131,18 +131,18 @@ double xRooFit::Asymptotics::PValue(const IncompatFunc &compatRegions, double k,
    // when setting limits, these are often the same value
 
    double Lambda_y = 0;
-   if (std::abs(poiVal - poi_primeVal) > 1e-12)
-      Lambda_y = (poiVal - poi_primeVal) / sigma;
+   if (std::abs(mu - mu_prime) > 1e-12)
+      Lambda_y = (mu - mu_prime) / sigma_mu;
 
    if (std::isnan(Lambda_y))
       return -1;
 
-   double k_low = (lowBound == -std::numeric_limits<double>::infinity()) ? std::numeric_limits<double>::infinity()
-                                                                         : pow((poiVal - lowBound) / sigma, 2);
-   double k_high = (upBound == std::numeric_limits<double>::infinity()) ? std::numeric_limits<double>::infinity()
-                                                                        : pow((upBound - poiVal) / sigma, 2);
+   double k_low = (mu_low == -std::numeric_limits<double>::infinity()) ? std::numeric_limits<double>::infinity()
+                                                                       : pow((mu - mu_low) / sigma_mu, 2);
+   double k_high = (mu_high == std::numeric_limits<double>::infinity()) ? std::numeric_limits<double>::infinity()
+                                                                        : pow((mu_high - mu) / sigma_mu, 2);
 
-   double out = Phi_m(poiVal, poi_primeVal, std::numeric_limits<double>::infinity(), sigma, compatRegions) - 1;
+   double out = Phi_m(mu, mu_prime, std::numeric_limits<double>::infinity(), sigma_mu, compatRegions) - 1;
 
    double out2 = 0; // use to hold small corrections (terms in "out" are O(1), which ruins precision)
 
@@ -154,29 +154,29 @@ double xRooFit::Asymptotics::PValue(const IncompatFunc &compatRegions, double k,
    // go through the 4 'regions' ... only two of which will apply
    if (k <= k_high) {
       out2 += ROOT::Math::gaussian_cdf_c(sqrt(k) + Lambda_y);
-      out += 1.0 - Phi_m(poiVal, poi_primeVal, Lambda_y + sqrt(k), sigma, compatRegions);
+      out += 1.0 - Phi_m(mu, mu_prime, Lambda_y + sqrt(k), sigma_mu, compatRegions);
    } else {
-      double Lambda_high = (poiVal - upBound) * (poiVal + upBound - 2. * poi_primeVal) / (sigma * sigma);
-      double sigma_high = 2. * (upBound - poiVal) / sigma;
+      double Lambda_high = (mu - mu_high) * (mu + mu_high - 2. * mu_prime) / (sigma_mu * sigma_mu);
+      double sigma_high = 2. * (mu_high - mu) / sigma_mu;
       out2 += ROOT::Math::gaussian_cdf_c((k - Lambda_high) / sigma_high);
-      out += 1.0 - Phi_m(poiVal, poi_primeVal, (k - Lambda_high) / sigma_high, sigma, compatRegions);
+      out += 1.0 - Phi_m(mu, mu_prime, (k - Lambda_high) / sigma_high, sigma_mu, compatRegions);
    }
 
    if (k <= k_low) {
       out2 += ROOT::Math::gaussian_cdf_c(sqrt(k) - Lambda_y);
-      out += 1.0 + Phi_m(poiVal, poi_primeVal, Lambda_y - sqrt(k), sigma, compatRegions);
+      out += 1.0 + Phi_m(mu, mu_prime, Lambda_y - sqrt(k), sigma_mu, compatRegions);
    } else {
-      double Lambda_low = (poiVal - lowBound) * (poiVal + lowBound - 2. * poi_primeVal) / (sigma * sigma);
-      double sigma_low = 2. * (poiVal - lowBound) / sigma;
+      double Lambda_low = (mu - mu_low) * (mu + mu_low - 2. * mu_prime) / (sigma_mu * sigma_mu);
+      double sigma_low = 2. * (mu - mu_low) / sigma_mu;
       out2 += ROOT::Math::gaussian_cdf_c((k - Lambda_low) / sigma_low);
-      out += 1.0 + Phi_m(poiVal, poi_primeVal, (Lambda_low - k) / sigma_low, sigma, compatRegions);
+      out += 1.0 + Phi_m(mu, mu_prime, (Lambda_low - k) / sigma_low, sigma_mu, compatRegions);
       /*out +=  ROOT::Math::gaussian_cdf((k-Lambda_low)/sigma_low) +
-           2*Phi_m(poiVal,poi_primeVal,(Lambda_low - k_low)==0 ? 0 : ((Lambda_low -
-         k_low)/sigma_low),sigma,compatRegions)
-           - Phi_m(poiVal,poi_primeVal,(Lambda_low - k)/sigma_low,sigma,compatFunc);
+           2*Phi_m(mu,mu_prime,(Lambda_low - k_low)==0 ? 0 : ((Lambda_low -
+         k_low)/sigma_low),sigma_mu,compatRegions)
+           - Phi_m(mu,mu_prime,(Lambda_low - k)/sigma_low,sigma_mu,compatFunc);
 */
 
-      // handle case where poiVal = lowBound (e.g. testing mu=0 when lower bound is mu=0).
+      // handle case where mu = mu_low (e.g. testing mu=0 when lower bound is mu=0).
       // sigma_low will be 0 and gaussian_cdf will end up being 1, but we need it to converge instead
       // to 0.5 so that pValue(k=0) converges to 1 rather than 0.5.
       // handle this by 'adding' back in the lower bound
