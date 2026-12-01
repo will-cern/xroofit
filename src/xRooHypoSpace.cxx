@@ -1167,7 +1167,8 @@ std::shared_ptr<TMultiGraph> xRooNLLVar::xRooHypoSpace::graphs(const char *opt)
          line->SetName("fbadnull");line->SetLineStyle(2);line->SetEditable(false);
          TGraph *line2 = new TGraph;
          line2->SetName("fbadalt");line->SetLineStyle(2);line->SetEditable(false);
-         double maxFrac = 0, maxFrac2 = 0;
+         double maxFrac = 0;
+         double maxFrac2 = 0;
          for(auto hp : *this) {
             if(!hp.nullToys.empty()) {
                size_t nBad = 0;
@@ -1275,9 +1276,6 @@ std::shared_ptr<TMultiGraph> xRooNLLVar::xRooHypoSpace::graphs(const char *opt)
 
    return out;
 }
-
-#include <TGraphErrors.h>
-#include <TRandom3.h>
 
 #include <algorithm>
 #include <cmath>
@@ -1583,7 +1581,8 @@ CrossingResult findCrossing(
    points.reserve(graph.GetN());
 
    for (int i = 0; i < graph.GetN(); ++i) {
-      double x, y;
+      double x;
+      double y;
       graph.GetPoint(i, x, y);
 
       const double error = graph.GetErrorY(i);
@@ -1621,7 +1620,9 @@ CrossingResult findCrossing(
    }
 
    // Scale x to [0,1] and y to a sensible numerical range.
-   Vector x(n), y(n), errors(n);
+   Vector x(n);
+   Vector y(n);
+   Vector errors(n);
 
    double yScale = std::abs(alpha);
 

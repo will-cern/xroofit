@@ -92,14 +92,14 @@ RooCmdArg xRooFit::Tolerance(double val)
    return RooCmdArg("Tolerance", 0, 0, val);
 }
 
-RooCmdArg xRooFit::StrategySequence(const char *val)
+RooCmdArg xRooFit::StrategySequence(const char *stratSeq)
 {
-   return RooCmdArg("StrategySequence", 0, 0, 0, 0, val);
+   return RooCmdArg("StrategySequence", 0, 0, 0, 0, stratSeq);
 }
 
-RooCmdArg xRooFit::MaxIterations(int val)
+RooCmdArg xRooFit::MaxIterations(int nIterations)
 {
-   return RooCmdArg("MaxIterations", val);
+   return RooCmdArg("MaxIterations", nIterations);
 }
 
 xRooNLLVar xRooFit::createNLL(const std::shared_ptr<RooAbsPdf> pdf, const std::shared_ptr<RooAbsData> data,
@@ -1086,8 +1086,6 @@ std::shared_ptr<const RooFitResult> xRooFit::minimize(RooAbsReal &nll,
             tries = 0;
             *floatPars = *floatInitVals; // resets floats
             std::unique_ptr<RooMinimizer> _minimizerPtr2 = std::make_unique<RooMinimizer>(*_nll);
-            auto initPars = _minimizerPtr2->fitter()->Config().ParamsSettings();
-            auto initOpts = _minimizerPtr2->fitter()->Config().MinimizerOptions();
             _minimizerPtr2->fitter()->Config() = _minimizer->fitter()->Config();
             _minimizerPtr2->fitter()->Config().SetParamsSettings({}); // clears param settings
             _minimizerPtr = std::move(_minimizerPtr2);

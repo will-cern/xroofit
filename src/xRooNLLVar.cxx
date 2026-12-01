@@ -2612,7 +2612,7 @@ void xRooNLLVar::xRooHypoPoint::addCLsToys(int nToys, int seed, double target, d
 }
 
 xRooNLLVar::xRooHypoPoint
-xRooNLLVar::hypoPoint(const char *poiValues, double alt_value, const xRooFit::Asymptotics::PLLType &pllType)
+xRooNLLVar::hypoPoint(const char *parValues, double alt_value, const xRooFit::Asymptotics::PLLType &pllType)
 {
    xRooHypoPoint out;
    // out.fPOIName = parName; out.fNullVal = value; out.fAltVal = alt_value;
@@ -2629,7 +2629,7 @@ xRooNLLVar::hypoPoint(const char *poiValues, double alt_value, const xRooFit::As
    out.nllVar->reset();
    out.fData = getData();
 
-   TStringToken pattern(poiValues, ",");
+   TStringToken pattern(parValues, ",");
    TString poiNames;
    while (pattern.NextToken()) {
       TString s = pattern.Data();
@@ -2640,7 +2640,7 @@ xRooNLLVar::hypoPoint(const char *poiValues, double alt_value, const xRooFit::As
          cName = s(0, i);
          TString cVal = s(i + 1, s.Length());
          if (!cVal.IsFloat())
-            throw std::runtime_error("poiValues must contain value");
+            throw std::runtime_error("parValues must contain value");
          val = cVal.Atof();
       }
       auto v = dynamic_cast<RooRealVar *>(fFuncVars->find(cName));
