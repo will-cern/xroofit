@@ -33,6 +33,10 @@ double xRooFit::Asymptotics::k(const IncompatFunc &compatRegions, double pValue,
       return 0;
    }
 
+   if (sigma == 0 && std::abs(poiVal - poiPrimeVal) > 1e-12) {
+      return std::numeric_limits<double>::infinity();
+   }
+
    struct TailIntegralFunction {
       TailIntegralFunction(double _poiVal, double _alt_val, double _sigma_mu, double _low, double _high,
                            IncompatFunc _compatibilityFunction, double _target)
@@ -119,10 +123,12 @@ double xRooFit::Asymptotics::PValue(const IncompatFunc &compatRegions, double k,
       return 1.;     // case to catch the delta function that ends up at exactly 0 for the one-sided tests
    }
 
+   if (std::isinf(k)) {
+      return 0.;
+   }
+
    if (sigma_mu == 0) {
-      if (mu_low != -std::numeric_limits<double>::infinity() || mu_high != std::numeric_limits<double>::infinity()) {
-         return -1;
-      } else if (std::abs(mu - mu_prime) > 1e-12) {
+      if (mu_low > mu || mu_high < mu || std::abs(mu - mu_prime) > 1e-12) {
          return -1;
       }
    }
@@ -137,10 +143,12 @@ double xRooFit::Asymptotics::PValue(const IncompatFunc &compatRegions, double k,
    if (std::isnan(Lambda_y))
       return -1;
 
-   double k_low = (mu_low == -std::numeric_limits<double>::infinity()) ? std::numeric_limits<double>::infinity()
-                                                                       : pow((mu - mu_low) / sigma_mu, 2);
-   double k_high = (mu_high == std::numeric_limits<double>::infinity()) ? std::numeric_limits<double>::infinity()
-                                                                        : pow((mu_high - mu) / sigma_mu, 2);
+   double k_low = (mu_low == -std::numeric_limits<double>::infinity())
+                     ? std::numeric_limits<double>::infinity()
+                     : ((mu == mu_low) ? 0. : pow((mu - mu_low) / sigma_mu, 2));
+   double k_high = (mu_high == std::numeric_limits<double>::infinity())
+                      ? std::numeric_limits<double>::infinity()
+                      : ((mu_high == mu) ? 0. : pow((mu_high - mu) / sigma_mu, 2));
 
    double out = Phi_m(mu, mu_prime, std::numeric_limits<double>::infinity(), sigma_mu, compatRegions) - 1;
 
@@ -156,8 +164,8 @@ double xRooFit::Asymptotics::PValue(const IncompatFunc &compatRegions, double k,
       out2 += ROOT::Math::gaussian_cdf_c(sqrt(k) + Lambda_y);
       out += 1.0 - Phi_m(mu, mu_prime, Lambda_y + sqrt(k), sigma_mu, compatRegions);
    } else {
-      double Lambda_high = (mu - mu_high) * (mu + mu_high - 2. * mu_prime) / (sigma_mu * sigma_mu);
-      double sigma_high = 2. * (mu_high - mu) / sigma_mu;
+      double Lambda_high = (mu == mu_high) ? 0. : (mu - mu_high) * (mu + mu_high - 2. * mu_prime) / (sigma_mu * sigma_mu);
+      double sigma_high = (mu == mu_high) ? 0. : 2. * (mu_high - mu) / sigma_mu;
       out2 += ROOT::Math::gaussian_cdf_c((k - Lambda_high) / sigma_high);
       out += 1.0 - Phi_m(mu, mu_prime, (k - Lambda_high) / sigma_high, sigma_mu, compatRegions);
    }
@@ -166,8 +174,8 @@ double xRooFit::Asymptotics::PValue(const IncompatFunc &compatRegions, double k,
       out2 += ROOT::Math::gaussian_cdf_c(sqrt(k) - Lambda_y);
       out += 1.0 + Phi_m(mu, mu_prime, Lambda_y - sqrt(k), sigma_mu, compatRegions);
    } else {
-      double Lambda_low = (mu - mu_low) * (mu + mu_low - 2. * mu_prime) / (sigma_mu * sigma_mu);
-      double sigma_low = 2. * (mu - mu_low) / sigma_mu;
+      double Lambda_low = (mu == mu_low) ? 0. : (mu - mu_low) * (mu + mu_low - 2. * mu_prime) / (sigma_mu * sigma_mu);
+      double sigma_low = (mu == mu_low) ? 0. : 2. * (mu - mu_low) / sigma_mu;
       out2 += ROOT::Math::gaussian_cdf_c((k - Lambda_low) / sigma_low);
       out += 1.0 + Phi_m(mu, mu_prime, (Lambda_low - k) / sigma_low, sigma_mu, compatRegions);
       /*out +=  ROOT::Math::gaussian_cdf((k-Lambda_low)/sigma_low) +

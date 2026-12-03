@@ -698,6 +698,50 @@ xRooNLLVar::xRooFitResult xRooNLLVar::minimize(const std::shared_ptr<ROOT::Fit::
 {
    auto &nll = *get();
    auto out = xRooFit::minimize(nll, (_config) ? _config : fitConfig(), fOpts);
+   if (out && std::isnan(out->minNll())) {
+      // Check if NLL is genuinely +inf because a bin/channel with weight > 0 has zero expected prediction
+      // (and no negative/NaN predictions).
+      auto _data = data();
+      auto _pdf = pdf();
+      if (_data && _pdf) {
+         auto prevErrMode = RooAbsReal::evalErrorLoggingMode();
+         RooAbsReal::setEvalErrorLoggingMode(RooAbsReal::Ignore);
+         std::unique_ptr<RooArgSet> robs(_pdf->getObservables(_data));
+         bool hasZeroPred = false;
+         bool hasInvalid = false;
+         auto simPdf = dynamic_cast<RooSimultaneous *>(_pdf.get());
+         for (int i = 0; i < _data->numEntries(); i++) {
+            auto row = _data->get(i);
+            if (_data->weight() <= 0)
+               continue;
+            *robs = *row;
+            RooAbsPdf *chPdf = simPdf ? simPdf->getPdf(simPdf->indexCat().getCurrentLabel()) : _pdf.get();
+            if (!chPdf)
+               continue;
+            double expEv = chPdf->canBeExtended() ? chPdf->expectedEvents(robs.get()) : 1.0;
+            if (expEv < 0 || std::isnan(expEv)) {
+               hasInvalid = true;
+               break;
+            }
+            if (expEv == 0) {
+               hasZeroPred = true;
+               continue;
+            }
+            double pVal = _pdf->getVal(robs.get());
+            if (pVal < 0 || std::isnan(pVal)) {
+               hasInvalid = true;
+               break;
+            }
+            if (pVal == 0) {
+               hasZeroPred = true;
+            }
+         }
+         RooAbsReal::setEvalErrorLoggingMode(prevErrMode);
+         if (hasZeroPred && !hasInvalid) {
+            const_cast<RooFitResult *>(out.get())->setMinNLL(std::numeric_limits<double>::infinity());
+         }
+      }
+   }
    // add any pars that are const here that aren't in constPars list because they may have been
    // const-optimized and their values cached with the dataset, so if subsequently floated the
    // nll wont evaluate correctly
@@ -1468,7 +1512,7 @@ xRooNLLVar::xValueWithError xRooNLLVar::xRooHypoPoint::getVal(const char *what)
       size_t nToys = 0;
       size_t nToysAlt = 0;
       bool autoToys = !sWhat.Contains("toys=");
-      if(!autoToys) {
+      if (!autoToys) {
          // extract number of toys required ... format is "nullToys.altToysFraction" if altToysFraction=0 then use
          // same for both, unless explicitly set (i.e. N.0) then means we want no alt toys
          // e.g. if doing just pnull significance
@@ -1485,24 +1529,25 @@ xRooNLLVar::xValueWithError xRooNLLVar::xRooHypoPoint::getVal(const char *what)
          }
       } else {
          // auto toys
-         if(doCLs) {
+         if (doCLs) {
             auto obs = getVal(sWhat + " readonly");
-            double target=0.05; double relErrThreshold = 2;
+            double target = 0.05;
+            double relErrThreshold = 2;
             double diff = (target < 0) ? obs.first : std::abs(obs.first - target);
             double err = obs.second;
-            size_t maxToys = gEnv->GetValue("XRooFit.MaxToys",10000);
+            size_t maxToys = gEnv->GetValue("XRooFit.MaxToys", 10000);
             size_t nAltToys = 100;
             // target mode is only used in auto toy generation
-            if((nullToys.size() < maxToys || altToys.size()<nAltToys) && (std::isnan(err) || (err > 1e-4 && diff <= relErrThreshold * err))) {
+            if ((nullToys.size() < maxToys || altToys.size() < nAltToys) &&
+                (std::isnan(err) || (err > 1e-4 && diff <= relErrThreshold * err))) {
                // auto toy-generating for limits .. do in blocks of 100
-               addCLsToys(nAltToys, 0/*seed*/, 0.05, nSigma);
+               addCLsToys(nAltToys, 0 /*seed*/, 0.05, nSigma);
             }
          } else {
             throw std::runtime_error("Auto-generating toys for anything other than CLs not yet supported, please "
                                      "specify number of toys with 'toys=N' ");
          }
       }
-
    }
 
    struct RestoreNll {
@@ -1755,16 +1800,16 @@ xRooNLLVar::xRooHypoPoint::xRooHypoPoint(std::shared_ptr<RooStats::HypoTestResul
          }
          for (int i = 0; i < toys->numEntries(); i++) {
             auto toy = toys->get(i);
-            nullToys.emplace_back(
-               std::make_tuple(int(toy->getRealValue("seed")), toy->getRealValue("ts"), toys->weight(), toy->getRealValue("ts_err")));
+            nullToys.emplace_back(std::make_tuple(int(toy->getRealValue("seed")), toy->getRealValue("ts"),
+                                                  toys->weight(), toy->getRealValue("ts_err")));
          }
       }
       toys = hypoTestResult->GetAltDetailedOutput();
       if (toys) {
          for (int i = 0; i < toys->numEntries(); i++) {
             auto toy = toys->get(i);
-            altToys.emplace_back(
-               std::make_tuple(int(toy->getRealValue("seed")), toy->getRealValue("ts"), toys->weight(), toy->getRealValue("ts_err")));
+            altToys.emplace_back(std::make_tuple(int(toy->getRealValue("seed")), toy->getRealValue("ts"),
+                                                 toys->weight(), toy->getRealValue("ts_err")));
          }
       }
    }
@@ -1792,12 +1837,15 @@ std::shared_ptr<xRooNLLVar::xRooHypoPoint> xRooNLLVar::xRooHypoPoint::asimov(boo
          if (auto v = dynamic_cast<RooRealVar *>(p)) {
             v->deleteSharedProperties(); // effectively removes all custom ranges
             if (v->getVal() == 0) {
-               // for discovery tests, we generate asimov at mu!=0 and then evaluate the two sided
-               // at some value of mu. Normally we would use mu=0 but if we have a bin
-               // with only signal contribution (no bkg) will get asimov data in that bin
-               // and no prediction ... the cfit(mu=0) will never succeed on this
-               // so lets move to 0.1% the alt value instead (the value used to generate)
-               v->setVal(theFit->constPars().getRealValue(v->GetName()) * gEnv->GetValue("XRooFit.AsimovNullValFactor",1e-3));
+               // For discovery tests, we generate Asimov data at mu!=0 and then evaluate the two-sided
+               // PLL at mu=0 by default (XRooFit.AsimovNullValFactor=0). If a bin has only signal
+               // contribution (0 bkg), the Asimov dataset has non-zero weight where the mu=0 prediction
+               // is 0; xRooNLLVar::minimize() sets minNll=+inf, so the Asimov pll evaluates to +inf and sigma_mu
+               // evaluates to 0, leading to pNull_asymp(0)=0 (infinite expected significance).
+               // Users who prefer a finite approximation can set XRooFit.AsimovNullValFactor (e.g. 1e-3)
+               // to shift the Asimov null point to a small fraction of the alt value instead.
+               v->setVal(theFit->constPars().getRealValue(v->GetName()) *
+                         gEnv->GetValue("XRooFit.AsimovNullValFactor", 0.0));
             }
          }
       }
@@ -1908,6 +1956,9 @@ xRooNLLVar::xValueWithError xRooNLLVar::xRooHypoPoint::ts_asymp(double nSigma)
       return std::pair<double, double>(std::numeric_limits<double>::quiet_NaN(), 0);
    double nom = xRooFit::Asymptotics::k(fPllType, ROOT::Math::gaussian_cdf(nSigma), fNullVal(), fAltVal(),
                                         _sigma_mu.first, first_poi->getMin("physical"), first_poi->getMax("physical"));
+   if (std::isinf(nom) && _sigma_mu.second == 0) {
+      return std::pair<double, double>(nom, 0);
+   }
    double up = xRooFit::Asymptotics::k(fPllType, ROOT::Math::gaussian_cdf(nSigma), fNullVal(), fAltVal(),
                                        _sigma_mu.first + _sigma_mu.second, first_poi->getMin("physical"),
                                        first_poi->getMax("physical"));
@@ -1931,17 +1982,18 @@ xRooNLLVar::xValueWithError xRooNLLVar::xRooHypoPoint::ts_toys(double nSigma)
    int targetIdx =
       (altToys.size() - firstToy) * ROOT::Math::gaussian_cdf_c(nSigma) + firstToy; // TODO: Account for weights
    // use difference to either neighbour toys as the uncertainty
-//   return std::pair(std::get<1>(altToys[targetIdx]), (std::get<1>(altToys[std::min(int(altToys.size()), targetIdx+1)]) -
-//                                                      std::get<1>(altToys[std::max(0, targetIdx-1)])) /
-//                                                        2.);
+   //   return std::pair(std::get<1>(altToys[targetIdx]), (std::get<1>(altToys[std::min(int(altToys.size()),
+   //   targetIdx+1)]) -
+   //                                                      std::get<1>(altToys[std::max(0, targetIdx-1)])) /
+   //                                                        2.);
    // use tolerance as uncert instead, as this is more reliable in cases where the
    // test statistic distribution has become very peaked (delta-functioney) ... the above
    // would assign too small an uncertainty in such cases
    // probably using even just the maxEDM is an underestimate, as ts values are usually a difference of two NLL so
    // could consider in future putting in a sqrt(2) factor on the uncertainty.
-   //return std::pair(std::get<1>(altToys[targetIdx]), nllVar->fitConfig()->MinimizerOptions().Tolerance()*1e-2 );
+   // return std::pair(std::get<1>(altToys[targetIdx]), nllVar->fitConfig()->MinimizerOptions().Tolerance()*1e-2 );
 
-   return std::pair(std::get<1>(altToys[targetIdx]),std::get<3>(altToys[targetIdx]));
+   return std::pair(std::get<1>(altToys[targetIdx]), std::get<3>(altToys[targetIdx]));
 }
 
 xRooNLLVar::xValueWithError xRooNLLVar::xRooHypoPoint::pll(bool readOnly)
@@ -1970,7 +2022,11 @@ xRooNLLVar::xValueWithError xRooNLLVar::xRooHypoPoint::pll(bool readOnly)
    if (cFactor == 0)
       return std::pair<double, double>(0, 0);
    auto _cfit_null = cfit_null(readOnly);
-   if (!_cfit_null || allowedStatusCodes.find(_cfit_null->status()) == allowedStatusCodes.end())
+   if (!_cfit_null)
+      return std::pair<double, double>(std::numeric_limits<double>::quiet_NaN(), 0);
+   if (std::isinf(_cfit_null->minNll()) && _cfit_null->minNll() > 0)
+      return std::pair<double, double>(std::numeric_limits<double>::infinity(), 0);
+   if (allowedStatusCodes.find(_cfit_null->status()) == allowedStatusCodes.end())
       return std::pair<double, double>(std::numeric_limits<double>::quiet_NaN(), 0);
    // std::cout << cfit->minNll() << ":" << cfit->edm() << " " << ufit->minNll() << ":" << ufit->edm() << std::endl;
    double diff = _cfit_null->minNll() - _ufit->minNll();
@@ -2285,6 +2341,9 @@ xRooNLLVar::xValueWithError xRooNLLVar::xRooHypoPoint::sigma_mu(bool readOnly)
    }
 
    auto out = asi->pll(readOnly);
+   if (std::isinf(out.first) && out.first > 0) {
+      return std::pair<double, double>(0., 0.);
+   }
    return std::pair<double, double>(std::abs(asi->fNullVal() - fAltVal()) / sqrt(out.first),
                                     out.second * 0.5 * std::abs(asi->fNullVal() - fAltVal()) /
                                        (out.first * sqrt(out.first)));
@@ -2324,9 +2383,9 @@ xRooNLLVar::xValueWithError xRooNLLVar::xRooHypoPoint::pX_toys(bool alt, double 
          }
          if (res)
             result += std::get<2>(toy);
-         if (std::get<1>(toy)+std::get<3>(toy) >= _ts.first - _ts.second)
+         if (std::get<1>(toy) + std::get<3>(toy) >= _ts.first - _ts.second)
             result_err_up += std::get<2>(toy);
-         if (std::get<1>(toy)-std::get<3>(toy) >= _ts.first + _ts.second)
+         if (std::get<1>(toy) - std::get<3>(toy) >= _ts.first + _ts.second)
             result_err_down += std::get<2>(toy);
       }
    }
@@ -2399,7 +2458,10 @@ xRooNLLVar::xRooHypoPoint xRooNLLVar::xRooHypoPoint::generateAlt(int seed)
    return out;
 }
 
-xRooNode xRooNLLVar::xRooHypoPoint::Toy::data() { return xRooNode(regenerate().data().first); }
+xRooNode xRooNLLVar::xRooHypoPoint::Toy::data()
+{
+   return xRooNode(regenerate().data().first);
+}
 
 size_t xRooNLLVar::xRooHypoPoint::addToys(bool alt, int nToys, int initialSeed, double target, double target_nSigma,
                                           bool targetCLs, double relErrThreshold, size_t maxToys)
@@ -2409,7 +2471,7 @@ size_t xRooNLLVar::xRooHypoPoint::addToys(bool alt, int nToys, int initialSeed, 
    }
 
    // if request more than the maxToys, we will generate them!
-   maxToys = std::max(size_t(nToys),std::min(maxToys,(size_t)gEnv->GetValue("XRooFit.MaxToys",10000)));
+   maxToys = std::max(size_t(nToys), std::min(maxToys, (size_t)gEnv->GetValue("XRooFit.MaxToys", 10000)));
 
    auto condition = [&]() { // returns true if need more toys
       if (std::isnan(target))
@@ -2429,7 +2491,7 @@ size_t xRooNLLVar::xRooHypoPoint::addToys(bool alt, int nToys, int initialSeed, 
                alt = (pAlt.second * pNull.first > pNull.second * pAlt.first);
                if ((alt ? pAlt.second : pNull.second) < 1e-4)
                   return false; // stop if error gets too small
-               if( ((alt) ? altToys.size() : nullToys.size()) >= maxToys )
+               if (((alt) ? altToys.size() : nullToys.size()) >= maxToys)
                   return false; // stop if hit maxToys
             }
             return true;
@@ -2503,7 +2565,7 @@ size_t xRooNLLVar::xRooHypoPoint::addToys(bool alt, int nToys, int initialSeed, 
          {
             TDirectory::TContext ctx{nullptr}; // disables any saving of fit results for toys
             auto toy_pll = toy.pll();
-            toys.push_back(std::make_tuple(seed, toy_pll.first, 1.,toy_pll.second));
+            toys.push_back(std::make_tuple(seed, toy_pll.first, 1., toy_pll.second));
          }
          (alt ? altToysAdded : toysAdded)++;
          if (std::isnan(std::get<1>(toys.back())))
@@ -2523,7 +2585,7 @@ size_t xRooNLLVar::xRooHypoPoint::addToys(bool alt, int nToys, int initialSeed, 
             lasti = altToysAdded + toysAdded;
             ProcInfo_t info;
             gSystem->GetProcInfo(&info);
-            gmem->SetPoint(gmem->GetN(), gmem->GetN(), info.fMemResident/1024.0);
+            gmem->SetPoint(gmem->GetN(), gmem->GetN(), info.fMemResident / 1024.0);
             s.Reset();
             if (!gROOT->IsBatch()) {
                Draw();
