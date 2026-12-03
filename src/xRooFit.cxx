@@ -910,7 +910,7 @@ std::shared_ptr<const RooFitResult> xRooFit::minimize(RooAbsReal &nll,
       result->setCovQual(floatPars->empty() ? 3 : -1);
       result->setMinNLL(_nll->getVal());
       result->setEDM(0);
-      result->setStatus(floatPars->empty() ? 0 : 1);
+      result->setStatus(std::isnan(result->minNll()) ? 6 : (floatPars->empty() ? 0 : 1));
 
       std::vector<std::pair<std::string, int>> statusHistory;
       statusHistory.emplace_back(std::make_pair("EVAL", result->status()));
@@ -1172,16 +1172,23 @@ std::shared_ptr<const RooFitResult> xRooFit::minimize(RooAbsReal &nll,
       }
       auto mini_sIdx = sIdx;
 
-      /* Minuit2 status codes:
+      /* Minuit2 / xRooFit status codes:
        * status = 0    : OK
             status = 1    : Covariance was made pos defined
              status = 2    : Hesse is invalid
              status = 3    : Edm is above max
              status = 4    : Reached call limit
              status = 5    : Any other failure
+             status = 6    : NLL evaluated to NaN (xRooFit; Hesse skipped)
 
         For Minuit its basically 0 is OK, 4 is failure, I think?
        */
+
+      bool nllIsNaN = std::isnan(_nll->getVal());
+      if (nllIsNaN) {
+         status = 6;
+         statusHistory.emplace_back("NLL_NAN", 6);
+      }
 
       if (printLevel >= -1 && status != 0) {
          Warning("fitTo", "%s final status is %d", fitName.Data(), status);
@@ -1200,8 +1207,8 @@ std::shared_ptr<const RooFitResult> xRooFit::minimize(RooAbsReal &nll,
       //    dCovar = _minuit2->fMinimum->Error().Dcovar();
       // }
 
-      // only do hesse if was a valid min and not full accurate cov matrix already (can happen if e.g. ran strat2)
-      if (hesse && m_hessestrategy.Length() != 0 &&
+      // only do hesse if was a valid min, NLL is not NaN, and not full accurate cov matrix already (can happen if e.g. ran strat2)
+      if (!nllIsNaN && hesse && m_hessestrategy.Length() != 0 &&
           (m_strategy(sIdx) == 'h' || (_minimizer->fitter()->Result().IsValid()))) {
 
          // Note: minima where the covariance was made posdef are deemed 'valid' ...
@@ -1343,6 +1350,10 @@ std::shared_ptr<const RooFitResult> xRooFit::minimize(RooAbsReal &nll,
 
       // signal(SIGINT,gOldHandlerr);
       out = std::unique_ptr<RooFitResult>{_minimizer->save(fitName, resultTitle)};
+
+      if (nllIsNaN) {
+         out->setStatus(6);
+      }
 
       // if the final result is not valid, RooFit will mark the status as -1. But we should override that with the
       // more informative status of the last fit ...

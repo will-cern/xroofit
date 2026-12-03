@@ -194,6 +194,7 @@ fr.floatParsFinal().find("mu_sig").getErrorLo()
 | status=1  | Covariance forced positive-definite → try higher Strategy                              |
 | status=2  | Covariance invalid (Hesse strategy 3 only)                                             |
 | status=3  | EDM above threshold → increase Tolerance (max ~10)                                     |
+| status=6  | NLL evaluated to NaN (Hesse skipped)                                                   |
 | status≥4  | Fit cannot be trusted                                                                  |
 | covQual=3 | Positive-definite covariance (required for trustworthy parameter errors)               |
 | covQual=2 | Forced positive-definite (status=1)                                                    |

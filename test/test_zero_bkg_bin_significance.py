@@ -38,6 +38,10 @@ class TestZeroBkgBinSignificance(unittest.TestCase):
         p0_obs_zero = hp0.pNull_asymp()
 
         self.assertEqual(hp0.asimov().fNullVal(), 0.0)
+        self.assertEqual(asimov_cfit_zero.status(), 6)
+        hist_labels = [asimov_cfit_zero.statusLabelHistory(i) for i in range(asimov_cfit_zero.numStatusHistory())]
+        self.assertIn("NLL_NAN", hist_labels)
+        self.assertFalse(any(lbl.startswith("Hesse") for lbl in hist_labels))
         self.assertTrue(math.isinf(asimov_cfit_zero.minNll()) and asimov_cfit_zero.minNll() > 0)
         self.assertEqual(hp0.sigma_mu().value(), 0.0)
         self.assertEqual(hp0.sigma_mu().error(), 0.0)
@@ -66,6 +70,8 @@ class TestZeroBkgBinSignificance(unittest.TestCase):
         # Case 3: Single-bin channel with 0 bkg (entire channel has 0 expected events at mu=0)
         w_onebin = self._build_workspace(n_bins=1, data_bin1=5.0)
         hp_onebin = w_onebin["pdfs/simPdf"].nll("obsData").hypoPoint("mu", 0.0, 1.0)
+        onebin_cfit = hp_onebin.asimov().cfit_null()
+        self.assertTrue(math.isinf(onebin_cfit.minNll()) and onebin_cfit.minNll() > 0)
         self.assertEqual(hp_onebin.sigma_mu().value(), 0.0)
         self.assertEqual(hp_onebin.pNull_asymp(0).value(), 0.0)
         self.assertEqual(hp_onebin.pNull_asymp().value(), 0.0)
