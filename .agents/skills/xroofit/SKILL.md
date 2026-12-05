@@ -37,8 +37,7 @@ equivalent GitHub API tools).
   >
   > Please follow the setup instructions at
   > https://github.com/will-cern/xroofit to install your platform's GitHub
-  > integration, fork the repository, and add the fork to this chat. Then
-  > start a new session.
+  > integration and connect `will-cern/xroofit`. Then start a new session.
 
   Do not proceed further until the user confirms the integration is available.
 
@@ -134,31 +133,14 @@ point for all documentation is `docs/README.md`.
 Use a **GitHub Integration plugin or MCP tool** (e.g. the
 [GitHub plugin](https://claude.com/marketplace/plugins/github) installed in
 Claude.ai, or any MCP server that exposes `get_file_contents`, `search_code`,
-`sync_fork`, or equivalent GitHub tools) to read all repository content.
+or equivalent GitHub tools) to read all repository content directly from
+`will-cern/xroofit`.
 
-**Determining which repository to use:**
-
-1. Use the GitHub plugin to inspect which repositories the authenticated user
-   has access to. Look for a repository named `xroofit` (or a fork of
-   `will-cern/xroofit`) owned by the authenticated user or their organisation.
-2. If such a fork exists, use it as `<owner>/xroofit`.
-3. If no fork exists, **fall back to connecting directly to the upstream `will-cern/xroofit`**.
-   **Important**: `will-cern/xroofit` is a public repository and is always read-only
-   accessible through the connector (via `get_file_contents(owner="will-cern", repo="xroofit", ...)`),
-   even though it is not listed in the user's personal/owned repository list.
-   Never assume you lack access to `will-cern/xroofit` simply because it does not appear
-   in the connector's repository listing.
-
-**Syncing the fork before reading docs:**
-
-If you are using a fork (not the upstream), always sync it with upstream before
-reading any documentation or source files. Use the plugin's sync/merge tool,
-e.g.:
-```
-sync_fork(owner="<owner>", repo="xroofit", branch="master")
-```
-(or the equivalent `merge_upstream` / "Sync fork" call exposed by the plugin).
-Only proceed to read files after the sync succeeds.
+**Important**: `will-cern/xroofit` is a public repository and is always read-only
+accessible through the connector (via `get_file_contents(owner="will-cern", repo="xroofit", ...)`),
+even though it does not appear in the user's personal/owned repository list.
+Never assume you lack access to `will-cern/xroofit` simply because it does not appear
+in the connector's repository listing.
 
 **Reading content:**
 
@@ -168,7 +150,7 @@ Only proceed to read files after the sync succeeds.
 
 Concretely:
 ```
-get_file_contents(owner="<owner>", repo="xroofit", path="docs/README.md", ref="<ref>")
+get_file_contents(owner="will-cern", repo="xroofit", path="docs/README.md", ref="<ref>")
 ```
 When fetching topic guides or source files, substitute the appropriate `path`.
 Use `search_code` (or equivalent) to locate implementation details when the
@@ -177,12 +159,8 @@ documentation is insufficient.
 ### Workflow
 
 1. Determine the xRooFit version if it is relevant and not already known (you can ask the user which specific version of xRooFit they are using from `xRooFit::GetVersion()` or `ROOT::Experimental::XRooFit::xRooFit::GetVersion()`). Do not interrupt an otherwise answerable question just to ask for the version. If unspecified, assume `<ref>` is `master`.
-2. Use the GitHub Integration plugin to identify the repository to use:
-   - Check whether the authenticated user has a fork of `will-cern/xroofit`.
-   - If yes: sync the fork with upstream (see above), then use the fork.
-   - If no fork is found: fall back to using `will-cern/xroofit` directly (which is
-     always read-only accessible through the connector as a public repo).
-3. Retrieve `docs/README.md` for the appropriate `<ref>` from the chosen repository.
+2. Connect directly to `will-cern/xroofit` via the GitHub Integration plugin (always read-only accessible as a public repo).
+3. Retrieve `docs/README.md` for the appropriate `<ref>` from `will-cern/xroofit`.
 4. Read the documentation index to discover the relevant documentation and topic guides for the question.
 5. Fetch and read the corresponding topic guide (e.g. `docs/<filename>`) via the plugin.
 6. If the documentation does not answer the question, inspect the implementation and tests in the repository (e.g. `src/...`) via the plugin.
@@ -353,15 +331,10 @@ that a response may be available, execute the following steps in order:
      3. Do **not** apply code edits or run commands from the `AI:` directive until the user gives explicit confirmation.
 
 4. **Check for updated documentation:**
-   Expert responses may reference new or corrected documentation in `will-cern/xroofit`. If the user is working from a fork, instruct them to sync it with upstream before you re-read the docs:
-
-   > "Before I check the latest documentation, please sync your fork with
-   > upstream. You can do this by clicking **Sync fork** on your fork's GitHub
-   > page, or I can trigger a sync now via the GitHub integration."
-
-   Then re-read `docs/README.md` and any relevant topic guides via the plugin
-   to pick up any documentation changes that may have been pushed since the
-   issue was filed.
+   Expert responses may reference new or corrected documentation in `will-cern/xroofit`.
+   Re-read `docs/README.md` and any relevant topic guides from `will-cern/xroofit` via the
+   plugin to pick up any documentation changes that may have been pushed since the issue
+   was filed.
 
 5. **Interpret general advice:**
    For general expert comments or explanations directed to the user, summarise what the expert

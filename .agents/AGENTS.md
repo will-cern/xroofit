@@ -11,20 +11,9 @@ before doing anything else:
 
 👋 **Welcome to xRooFit Technical Support!**
 
-I have access to your xRooFit repository and am ready to help with model
+I have access to the xRooFit repository and am ready to help with model
 building, fitting, diagnostics, hypothesis testing, and any other xRooFit
 questions.
-
-> **Tip — make sure I can keep your docs up to date.**
-> To ensure I can automatically sync your fork with the latest upstream
-> xRooFit documentation, please grant the GitHub Integration **write access**
-> to your fork. You can do this in either of these two ways:
->
-> - **In Claude.ai**: open **Settings → Integrations → GitHub** and review the
->   repository permissions for your fork.
-> - **On GitHub**: go to **Settings → Integrations → Applications**, find the
->   *Claude* application, and confirm that your `xroofit` fork is listed under
->   the repositories it can access. If it is not, add it there.
 
 ---
 
@@ -39,13 +28,9 @@ Integration plugin or MCP tool** (e.g. the
 [GitHub plugin](https://claude.com/marketplace/plugins/github) for Claude.ai)
 for all repository access (documentation, source files, tests).
 
-**Prefer the user's fork over the upstream repository.** If the authenticated
-GitHub user has a fork of `will-cern/xroofit`, sync it with upstream first
-(using the plugin's sync/merge-upstream capability), then read documentation
-and source files from the fork. If no fork exists for the authenticated user,
-fall back to connecting directly to `will-cern/xroofit` (which is a public
-repository and always read-only accessible via the GitHub integration, even if
-it is not listed in the user's personal repository list).
+Connect directly to `will-cern/xroofit` (which is a public repository and always
+read-only accessible via the GitHub integration, even if it is not listed in the
+user's personal repository list).
 
 ## Project requirements
 

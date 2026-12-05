@@ -13,15 +13,13 @@
 >    as a substitute. If you do not have a GitHub integration available, make
 >    this clear to the user and direct them to Step 1 below before answering
 >    any xRooFit questions.
-> 2. Once GitHub integration availability is confirmed, check if the user has an
->    accessible fork of `will-cern/xroofit`. Connect to that fork if present (syncing
->    it with upstream if possible). If no fork is found, fall back to connecting
->    directly to `will-cern/xroofit` — as a public repository, `will-cern/xroofit` is
+> 2. Once GitHub integration availability is confirmed, connect directly to
+>    `will-cern/xroofit` — as a public repository, `will-cern/xroofit` is
 >    always read-only accessible through the connector even if it does not appear
 >    in the user's personal repository list.
 > 3. **Immediately load the skill**: Use the GitHub connector to read and load
->    `.agents/skills/xroofit/SKILL.md` (e.g. via `get_file_contents` from the fork
->    or from `will-cern/xroofit`). Execute its onboarding sequence: check visibility
+>    `.agents/skills/xroofit/SKILL.md` (e.g. via `get_file_contents` from
+>    `will-cern/xroofit`). Execute its onboarding sequence: check visibility
 >    of the support repository (`xroofit-support/users`), display the appropriate
 >    MOTD confirmation, and follow its documentation-first workflow for all support.
 
@@ -45,7 +43,7 @@ assistant.
 > is not used and is not a valid substitute. Technical support will not start
 > until the GitHub integration is connected.
 
-The setup takes up to three steps. The exact UI wording varies by platform; adapt as
+The setup takes two steps. The exact UI wording varies by platform; adapt as
 needed for the AI assistant you are using (Claude.ai, ChatGPT, etc.).
 
 ### Step 1 — Install your platform's GitHub integration (Required)
@@ -65,45 +63,21 @@ Your AI platform likely has a first-party GitHub integration or plugin:
 If your platform does not have a GitHub integration, ask your AI assistant
 whether it can read GitHub repository contents directly and proceed accordingly.
 
-### Step 2 — Fork this repository (Optional, but recommended)
+### Step 2 — Connect the repository to your AI chat session
 
-1. Go to [github.com/will-cern/xroofit](https://github.com/will-cern/xroofit).
-2. Click **Fork** (top-right) and create a fork under your own GitHub account.
-
-*Why fork?* Forking is recommended because it allows the AI assistant to keep your
-documentation synced with upstream updates and enables custom issue tracking or branch
-modifications. If you prefer not to fork, you can skip this step and connect directly to
-the upstream repository in Step 3.
-
-### Step 3 — Connect the repository to your AI chat session
-
-Add either your fork or the upstream repository to the current chat session using your platform's GitHub integration:
+Connect `will-cern/xroofit` to the current chat session using your platform's GitHub integration:
 
 - **Claude.ai**: click the **+** button in the message input, select
-  **Add from GitHub**, and choose either your fork of `xroofit` (if you created one) or
-  `will-cern/xroofit` directly.
+  **Add from GitHub**, and choose `will-cern/xroofit`.
 - **ChatGPT / other platforms**: use the equivalent "add repository" or
   "connect GitHub repo" action provided by the integration.
 
-Once the GitHub integration is active, the assistant checks if you have an accessible
-fork of `will-cern/xroofit`:
-- **If a fork exists**: it connects to your fork (syncing it with upstream if write access is granted).
-- **If no fork exists**: it falls back to connecting directly to `will-cern/xroofit`. (As a
-  public repository, `will-cern/xroofit` is always read-only accessible through the connector,
-  even though it is not listed in your personal repository list).
-
-In either case, the AI assistant will immediately read and load `.agents/skills/xroofit/SKILL.md`
-via the GitHub connector, check visibility of `xroofit-support/users`, display the MOTD,
-and activate technical support.
-
-> **Tip — grant write access if using a fork:**
-> If you created a fork and want the AI to automatically sync it with the latest upstream
-> documentation, grant the GitHub integration **write access** to your fork:
-> - **In your AI platform's settings**: find the GitHub integration and review
->   repository permissions for your fork.
-> - **On GitHub**: go to **Settings → Integrations → Applications**, find the
->   AI platform's application, and confirm your `xroofit` fork is listed. If
->   it is not, add it there.
+Once the GitHub integration is active, the assistant connects directly to
+`will-cern/xroofit` (as a public repository, it is always read-only accessible
+through the connector even if it is not listed in your personal repository list).
+It will immediately read and load `.agents/skills/xroofit/SKILL.md` via the GitHub
+connector, check visibility of `xroofit-support/users`, display the MOTD, and
+activate technical support.
 
 ### Other AI environments
 
